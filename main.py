@@ -4,7 +4,7 @@ from scripts.entities import PlayerEntity
 from scripts.header import *
 from scripts.utils import *
 
-# test
+
 class Game:
     def __init__(self):        
         pg.init()
