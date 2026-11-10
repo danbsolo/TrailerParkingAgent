@@ -22,7 +22,7 @@ class Game:
         self.playerId = 0
         self.playerEntity = PlayerEntity(self, self.playerId, "player", (60/CONTAINER_DIVIDER, 480/CONTAINER_DIVIDER), (32, 32), imgPath='entities/car.png')
 
-        self.myFont = pg.font.SysFont(pg.font.get_default_font(), 50, bold=True)
+        self.myFont = pg.font.SysFont(os.path.splitext(pg.font.get_default_font())[0], 50, bold=True)
 
         self.intercardinalDirections = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
         
