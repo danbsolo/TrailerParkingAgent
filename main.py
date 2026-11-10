@@ -20,8 +20,24 @@ class Game:
         self.verticalMovement = {}
 
         self.playerId = 0
-        self.playerEntity = PlayerEntity(self, self.playerId, "player", (60/CONTAINER_DIVIDER, 480/CONTAINER_DIVIDER), (8, 15), imgPath='entities/player.png', convert=False, colorKey=False)
+        self.playerEntity = PlayerEntity(self, self.playerId, "player", (60/CONTAINER_DIVIDER, 480/CONTAINER_DIVIDER), (32, 32), imgPath='entities/car.png')
 
+        # N, NE, E, SE, S, SW, W, NW
+        diagonalSpeed = 1 / (2 ** 0.5)
+        self.directions = [
+            (0, -1),
+            (diagonalSpeed, -diagonalSpeed),
+            (1, 0),
+            (diagonalSpeed, diagonalSpeed),
+            (0, 1),
+            (-diagonalSpeed, diagonalSpeed),
+            (-1, 0),
+            (-diagonalSpeed, -diagonalSpeed)
+        ]
+        self.numberOfDirections = len(self.directions)
+        self.currentDirection = 0
+
+        self.playerEntity.setDirection(self.directions[self.currentDirection])
 
     def run(self):
         while True:
@@ -30,32 +46,29 @@ class Game:
             self.playerEntity.update()
             self.playerEntity.render(self.container)
 
-            speed = 4
-
             for event in pg.event.get():  # get user input
                 if event.type == pg.QUIT:
                     pg.quit()
                     sys.exit()
 
                 if event.type == pg.KEYDOWN:  # key pressed
-                    if event.key == pg.K_LEFT:
-                        self.horizontalMovement[self.playerId][0] = speed
-                    elif event.key == pg.K_RIGHT:
-                        self.horizontalMovement[self.playerId][1] = speed
-                    elif event.key == pg.K_UP:
-                        self.verticalMovement[self.playerId][0] = speed
-                    elif event.key == pg.K_DOWN:
-                        self.verticalMovement[self.playerId][1] = speed
+                    if event.key == pg.K_UP:
+                        self.playerEntity.setThrottle(3)
 
                 if event.type == pg.KEYUP:  # key released
                     if event.key == pg.K_LEFT:
-                        self.horizontalMovement[self.playerId][0] = 0
+                        if self.currentDirection == 0:
+                            self.currentDirection = self.numberOfDirections - 1
+                        else:
+                            self.currentDirection = self.currentDirection - 1 
+                        self.playerEntity.setDirection(self.directions[self.currentDirection])
+                    
                     elif event.key == pg.K_RIGHT:
-                        self.horizontalMovement[self.playerId][1] = 0
+                        self.currentDirection = (self.currentDirection + 1) % self.numberOfDirections
+                        self.playerEntity.setDirection(self.directions[self.currentDirection])
+
                     elif event.key == pg.K_UP:
-                        self.verticalMovement[self.playerId][0] = 0
-                    elif event.key == pg.K_DOWN:
-                        self.verticalMovement[self.playerId][1] = 0
+                        self.playerEntity.setThrottle(0)
 
             self.screen.blit(pg.transform.scale(self.container, (SCREEN_WIDTH, SCREEN_HEIGHT)))
             pg.display.update()  # update the display with any changes
