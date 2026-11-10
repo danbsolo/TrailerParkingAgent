@@ -4,7 +4,7 @@ from scripts.entities import PlayerEntity
 from scripts.header import *
 from scripts.utils import *
 
-
+# test
 class Game:
     def __init__(self):        
         pg.init()
@@ -44,6 +44,9 @@ class Game:
 
         self.playerEntity.setDirection(self.intercardinalDirectionValues[self.currentDirectionIndex])
 
+        self.throttlePressed = False
+        self.brakePressed = False
+
     def run(self):
         while True:
             self.container.fill((14, 140, 160))  # resets screen
@@ -60,7 +63,9 @@ class Game:
 
                 if event.type == pg.KEYDOWN:  # key pressed
                     if event.key == pg.K_UP:
-                        self.playerEntity.setThrottle(4)
+                        self.throttlePressed = True
+                    elif event.key == pg.K_DOWN:
+                        self.brakePressed = True
 
                 if event.type == pg.KEYUP:  # key released
                     if event.key == pg.K_LEFT:
@@ -75,7 +80,17 @@ class Game:
                         self.playerEntity.setDirection(self.intercardinalDirectionValues[self.currentDirectionIndex])
 
                     elif event.key == pg.K_UP:
-                        self.playerEntity.setThrottle(0)
+                        self.throttlePressed = False
+                    
+                    elif event.key == pg.K_DOWN:
+                        self.brakePressed = False
+
+            if self.throttlePressed:
+                self.playerEntity.addThrottle()
+            elif self.brakePressed:
+                self.playerEntity.brake()
+            else: 
+                self.playerEntity.reduceThrottle()
 
             self.screen.blit(pg.transform.scale(self.container, (SCREEN_WIDTH, SCREEN_HEIGHT)))
             pg.display.update()  # update the display with any changes

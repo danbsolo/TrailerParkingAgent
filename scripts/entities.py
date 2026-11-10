@@ -37,8 +37,14 @@ class PlayerEntity(PhysicsEntity):
         
         self.throttle = 0
 
-    def setThrottle(self, throttleValue):
-        self.throttle = throttleValue
+    def addThrottle(self):
+        self.throttle = min(8, self.throttle + 0.07)
+
+    def reduceThrottle(self):
+        self.throttle = max(0, self.throttle - 0.1)
+
+    def brake(self):
+        self.throttle = max(0, self.throttle - 0.5)
 
     def setDirection(self, direction):
         self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = direction
