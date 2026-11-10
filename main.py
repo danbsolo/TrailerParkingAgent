@@ -22,9 +22,13 @@ class Game:
         self.playerId = 0
         self.playerEntity = PlayerEntity(self, self.playerId, "player", (60/CONTAINER_DIVIDER, 480/CONTAINER_DIVIDER), (32, 32), imgPath='entities/car.png')
 
-        # N, NE, E, SE, S, SW, W, NW
+        self.myFont = pg.font.SysFont(pg.font.get_default_font(), 50, bold=True)
+
+        self.intercardinalDirections = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        
         diagonalSpeed = 1 / (2 ** 0.5)
-        self.directions = [
+        
+        self.intercardinalDirectionValues = [
             (0, -1),
             (diagonalSpeed, -diagonalSpeed),
             (1, 0),
@@ -34,14 +38,17 @@ class Game:
             (-1, 0),
             (-diagonalSpeed, -diagonalSpeed)
         ]
-        self.numberOfDirections = len(self.directions)
-        self.currentDirection = 0
 
-        self.playerEntity.setDirection(self.directions[self.currentDirection])
+        self.numberOfDirections = len(self.intercardinalDirectionValues)
+        self.currentDirectionIndex = 0
+
+        self.playerEntity.setDirection(self.intercardinalDirectionValues[self.currentDirectionIndex])
 
     def run(self):
         while True:
             self.container.fill((14, 140, 160))  # resets screen
+
+            self.container.blit(self.myFont.render(self.intercardinalDirections[self.currentDirectionIndex], True, (0, 0, 0)), (30, 30))
 
             self.playerEntity.update()
             self.playerEntity.render(self.container)
@@ -53,19 +60,19 @@ class Game:
 
                 if event.type == pg.KEYDOWN:  # key pressed
                     if event.key == pg.K_UP:
-                        self.playerEntity.setThrottle(3)
+                        self.playerEntity.setThrottle(4)
 
                 if event.type == pg.KEYUP:  # key released
                     if event.key == pg.K_LEFT:
-                        if self.currentDirection == 0:
-                            self.currentDirection = self.numberOfDirections - 1
+                        if self.currentDirectionIndex == 0:
+                            self.currentDirectionIndex = self.numberOfDirections - 1
                         else:
-                            self.currentDirection = self.currentDirection - 1 
-                        self.playerEntity.setDirection(self.directions[self.currentDirection])
+                            self.currentDirectionIndex = self.currentDirectionIndex - 1 
+                        self.playerEntity.setDirection(self.intercardinalDirectionValues[self.currentDirectionIndex])
                     
                     elif event.key == pg.K_RIGHT:
-                        self.currentDirection = (self.currentDirection + 1) % self.numberOfDirections
-                        self.playerEntity.setDirection(self.directions[self.currentDirection])
+                        self.currentDirectionIndex = (self.currentDirectionIndex + 1) % self.numberOfDirections
+                        self.playerEntity.setDirection(self.intercardinalDirectionValues[self.currentDirectionIndex])
 
                     elif event.key == pg.K_UP:
                         self.playerEntity.setThrottle(0)
