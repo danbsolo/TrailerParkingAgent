@@ -23,7 +23,7 @@ class Game:
         self.playerId = 0
         self.playerEntity = PlayerEntity(self, self.playerId, "player", (60/CONTAINER_DIVIDER, 480/CONTAINER_DIVIDER), (32, 32), imgPath='entities/car.png')
 
-        self.myFont = pg.font.SysFont(os.path.splitext(pg.font.get_default_font())[0], 50, bold=True)
+        self.myFont = pg.font.SysFont("Consolas", 50, bold=True) # os.path.splitext(pg.font.get_default_font())[0]
 
         self.allAngles = []
 
@@ -44,10 +44,60 @@ class Game:
 
     def run(self):
         while True:
-            self.container.fill((14, 140, 160))  # resets screen
+            for event in pg.event.get():
+                if event.type == pg.QUIT:
+                    pg.quit()
+                    sys.exit()
 
-            self.container.blit(self.myFont.render(f"{self.currentAngle}°", True, (0, 0, 0)), (30, 30))
+                if event.type == pg.KEYDOWN:
+                    if event.key == pg.K_UP:
+                        self.throttlePressed = True
+                    elif event.key == pg.K_DOWN:
+                        self.brakePressed = True
+                    elif event.key == pg.K_LEFT:
+                        self.leftPressed = True
+                    elif event.key == pg.K_RIGHT:
+                        self.rightPressed = True
+                    elif event.key == pg.K_ESCAPE:
+                        pg.quit()
+                        sys.exit()
 
+                if event.type == pg.KEYUP:
+                    if event.key == pg.K_LEFT:
+                        self.leftPressed = False
+                    elif event.key == pg.K_RIGHT:
+                        self.rightPressed = False
+                    elif event.key == pg.K_UP:
+                        self.throttlePressed = False
+                    elif event.key == pg.K_DOWN:
+                        self.brakePressed = False
+
+            # calculate angle
+            self.currentAngle = (self.currentAngle + self.leftPressed - self.rightPressed)
+            if self.currentAngle < 0:
+                self.currentAngle = self.numAngles -1
+            elif self.currentAngle >= self.numAngles:
+                self.currentAngle = 0
+            self.playerEntity.setDirection(self.allAngles[self.currentAngle])
+
+            # adjust speed based on current action
+            if self.throttlePressed:
+                self.playerEntity.throttle()
+                currentAction = "throttle"
+            elif self.brakePressed:
+                self.playerEntity.brake()
+                currentAction = "brake"
+            else: 
+                self.playerEntity.coast()
+                currentAction = "coast"
+
+            # reset screen
+            self.container.fill((14, 140, 160))
+
+            # write text
+            self.container.blit(self.myFont.render(f"{self.currentAngle:03d}° {currentAction}", True, (0, 0, 0)), (30, 30))
+
+            # update and render player entity
             self.playerEntity.update()
             self.playerEntity.render(self.container)
 
@@ -62,48 +112,7 @@ class Game:
                                                      rectLength,
                                                      rectLength))
 
-            for event in pg.event.get():  # get user input
-                if event.type == pg.QUIT:
-                    pg.quit()
-                    sys.exit()
-
-                if event.type == pg.KEYDOWN:  # key pressed
-                    if event.key == pg.K_UP:
-                        self.throttlePressed = True
-                    elif event.key == pg.K_DOWN:
-                        self.brakePressed = True
-                    elif event.key == pg.K_LEFT:
-                        self.leftPressed = True
-                    elif event.key == pg.K_RIGHT:
-                        self.rightPressed = True
-                    elif event.key == pg.K_ESCAPE:
-                        pg.quit()
-                        sys.exit()
-
-                if event.type == pg.KEYUP:  # key released
-                    if event.key == pg.K_LEFT:
-                        self.leftPressed = False
-                    elif event.key == pg.K_RIGHT:
-                        self.rightPressed = False
-                    elif event.key == pg.K_UP:
-                        self.throttlePressed = False
-                    elif event.key == pg.K_DOWN:
-                        self.brakePressed = False
-
-            self.currentAngle = (self.currentAngle + self.leftPressed - self.rightPressed)
-            if self.currentAngle < 0:
-                self.currentAngle = self.numAngles -1
-            elif self.currentAngle >= self.numAngles:
-                self.currentAngle = 0
-            self.playerEntity.setDirection(self.allAngles[self.currentAngle])
-
-            if self.throttlePressed:
-                self.playerEntity.throttle()
-            elif self.brakePressed:
-                self.playerEntity.brake()
-            else: 
-                self.playerEntity.coast()
-
+            # render container onto screen
             self.screen.blit(pg.transform.scale(self.container, (SCREEN_WIDTH, SCREEN_HEIGHT)))
             pg.display.update()  # update the display with any changes
             self.clock.tick(60)

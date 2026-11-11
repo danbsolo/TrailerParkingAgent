@@ -39,11 +39,11 @@ class PlayerEntity(PhysicsEntity):
     def throttle(self):
         self.gas = min(5, self.gas + 0.05)
 
-    def coast(self):
-        self.gas = max(0, self.gas - 0.1)
-
     def brake(self):
-        self.gas = max(0, self.gas - 0.5)
+        self.gas = max(0, self.gas - 0.08)
+
+    def coast(self):
+        self.gas = max(0, self.gas - 0.03)
 
     def setDirection(self, direction):
         self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = direction
