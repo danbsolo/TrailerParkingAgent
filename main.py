@@ -26,6 +26,7 @@ class Game:
         self.myFont = pg.font.SysFont(os.path.splitext(pg.font.get_default_font())[0], 50, bold=True)
 
         self.allAngles = []
+        
         for angle in range(360):
             angle = radians(angle)
             self.allAngles.append((cos(angle), -sin(angle)))
@@ -78,22 +79,19 @@ class Game:
                     elif event.key == pg.K_DOWN:
                         self.brakePressed = False
 
-            if self.leftPressed:
-                self.currentAngle = (self.currentAngle + 1) % self.numAngles
-                self.playerEntity.setDirection(self.allAngles[self.currentAngle])
-            if self.rightPressed:
-                if self.currentAngle == 0:
-                    self.currentAngle = self.numAngles - 1
-                else:
-                    self.currentAngle = self.currentAngle - 1 
-                self.playerEntity.setDirection(self.allAngles[self.currentAngle])
+            self.currentAngle = (self.currentAngle + self.leftPressed - self.rightPressed)
+            if self.currentAngle < 0:
+                self.currentAngle = self.numAngles -1
+            elif self.currentAngle >= self.numAngles:
+                self.currentAngle = 0
+            self.playerEntity.setDirection(self.allAngles[self.currentAngle])
 
             if self.throttlePressed:
-                self.playerEntity.addThrottle()
+                self.playerEntity.throttle()
             elif self.brakePressed:
                 self.playerEntity.brake()
             else: 
-                self.playerEntity.reduceThrottle()
+                self.playerEntity.coast()
 
             self.screen.blit(pg.transform.scale(self.container, (SCREEN_WIDTH, SCREEN_HEIGHT)))
             pg.display.update()  # update the display with any changes

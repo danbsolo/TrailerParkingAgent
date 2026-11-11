@@ -34,23 +34,22 @@ class PhysicsEntity:
 class PlayerEntity(PhysicsEntity):
     def __init__(self, game, id, entityType, position, size=None, velocity=[0, 0], imgPath=None, convert=True, colorKey=(0, 0, 0)):
         PhysicsEntity.__init__(self, game, id, entityType, position, size, velocity, imgPath, convert, colorKey)
-        
-        self.throttle = 0
+        self.gas = 0
 
-    def addThrottle(self):
-        self.throttle = min(5, self.throttle + 0.05)
+    def throttle(self):
+        self.gas = min(5, self.gas + 0.05)
 
-    def reduceThrottle(self):
-        self.throttle = max(0, self.throttle - 0.1)
+    def coast(self):
+        self.gas = max(0, self.gas - 0.1)
 
     def brake(self):
-        self.throttle = max(0, self.throttle - 0.5)
+        self.gas = max(0, self.gas - 0.5)
 
     def setDirection(self, direction):
         self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = direction
 
     def update(self):
-        self.position[0] += self.throttle * self.game.horizontalMovement[self.id]
-        self.position[1] += self.throttle * self.game.verticalMovement[self.id]
+        self.position[0] += self.gas * self.game.horizontalMovement[self.id]
+        self.position[1] += self.gas * self.game.verticalMovement[self.id]
 
 
