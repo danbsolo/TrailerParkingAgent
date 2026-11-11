@@ -56,10 +56,11 @@ class Game:
             magnitude = 80
             playerPosition = self.playerEntity.position
             playerSize = self.playerEntity.size
-            pg.draw.rect(self.container, (0, 0, 0), (playerPosition[0] + (x * magnitude) + playerSize[0]/2, 
-                                                     playerPosition[1] + (y * magnitude) + playerSize[1]/2,
-                                                     5,
-                                                     5))
+            rectLength = 15
+            pg.draw.rect(self.container, (0, 0, 0), (playerPosition[0] + (x * magnitude) + playerSize[0]/2 -rectLength/2, 
+                                                     playerPosition[1] + (y * magnitude) + playerSize[1]/2 -rectLength/2,
+                                                     rectLength,
+                                                     rectLength))
 
             for event in pg.event.get():  # get user input
                 if event.type == pg.QUIT:
