@@ -26,7 +26,7 @@ class Game:
         self.myFont = pg.font.SysFont(os.path.splitext(pg.font.get_default_font())[0], 50, bold=True)
 
         self.allAngles = []
-        
+
         for angle in range(360):
             angle = radians(angle)
             self.allAngles.append((cos(angle), -sin(angle)))
@@ -50,6 +50,16 @@ class Game:
 
             self.playerEntity.update()
             self.playerEntity.render(self.container)
+
+            # draw square where player is headed
+            x, y = self.allAngles[self.currentAngle]
+            magnitude = 80
+            playerPosition = self.playerEntity.position
+            playerSize = self.playerEntity.size
+            pg.draw.rect(self.container, (0, 0, 0), (playerPosition[0] + (x * magnitude) + playerSize[0]/2, 
+                                                     playerPosition[1] + (y * magnitude) + playerSize[1]/2,
+                                                     5,
+                                                     5))
 
             for event in pg.event.get():  # get user input
                 if event.type == pg.QUIT:
