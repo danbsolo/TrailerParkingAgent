@@ -49,7 +49,10 @@ class PlayerEntity(PhysicsEntity):
         self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = direction
 
     def update(self):
-        self.position[0] += self.gas * self.game.horizontalMovement[self.id]
-        self.position[1] += self.gas * self.game.verticalMovement[self.id]
+        potentialPositionX = self.position[0] + self.gas * self.game.horizontalMovement[self.id]
+        potentialPositionY = self.position[1] + self.gas * self.game.verticalMovement[self.id]
+
+        self.position[0] = min(max(0, potentialPositionX), CONTAINER_WIDTH - self.size[0])
+        self.position[1] = min(max(0, potentialPositionY), CONTAINER_HEIGHT - self.size[1])
 
 

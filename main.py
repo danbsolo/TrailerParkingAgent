@@ -12,7 +12,7 @@ class Game:
         pg.display.set_caption("Car Parking Simulator")
         
         self.screen = pg.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))  # create the window
-        self.container = pg.Surface((SCREEN_WIDTH/CONTAINER_DIVIDER, SCREEN_HEIGHT/CONTAINER_DIVIDER))
+        self.container = pg.Surface((CONTAINER_WIDTH, CONTAINER_HEIGHT))
         self.clock = pg.time.Clock()
         
         self.assets = {}
