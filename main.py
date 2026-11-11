@@ -3,6 +3,7 @@ import sys
 from scripts.entities import PlayerEntity
 from scripts.header import *
 from scripts.utils import *
+from math import sin, cos, radians
 
 
 class Game:
@@ -24,34 +25,27 @@ class Game:
 
         self.myFont = pg.font.SysFont(os.path.splitext(pg.font.get_default_font())[0], 50, bold=True)
 
-        self.intercardinalDirections = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        self.allAngles = []
+        for angle in range(360):
+            angle = radians(angle)
+            self.allAngles.append((cos(angle), -sin(angle)))
         
-        diagonalSpeed = 1 / (2 ** 0.5)
-        
-        self.intercardinalDirectionValues = [
-            (0, -1),
-            (diagonalSpeed, -diagonalSpeed),
-            (1, 0),
-            (diagonalSpeed, diagonalSpeed),
-            (0, 1),
-            (-diagonalSpeed, diagonalSpeed),
-            (-1, 0),
-            (-diagonalSpeed, -diagonalSpeed)
-        ]
+        self.numAngles = len(self.allAngles)
+        self.currentAngle = 0
 
-        self.numberOfDirections = len(self.intercardinalDirectionValues)
-        self.currentDirectionIndex = 0
-
-        self.playerEntity.setDirection(self.intercardinalDirectionValues[self.currentDirectionIndex])
+        self.playerEntity.setDirection(self.allAngles[self.currentAngle])
 
         self.throttlePressed = False
         self.brakePressed = False
+        self.leftPressed = False
+        self.rightPressed = False
+
 
     def run(self):
         while True:
             self.container.fill((14, 140, 160))  # resets screen
 
-            self.container.blit(self.myFont.render(self.intercardinalDirections[self.currentDirectionIndex], True, (0, 0, 0)), (30, 30))
+            self.container.blit(self.myFont.render(f"{self.currentAngle}°", True, (0, 0, 0)), (30, 30))
 
             self.playerEntity.update()
             self.playerEntity.render(self.container)
@@ -66,24 +60,33 @@ class Game:
                         self.throttlePressed = True
                     elif event.key == pg.K_DOWN:
                         self.brakePressed = True
+                    elif event.key == pg.K_LEFT:
+                        self.leftPressed = True
+                    elif event.key == pg.K_RIGHT:
+                        self.rightPressed = True
+                    elif event.key == pg.K_ESCAPE:
+                        pg.quit()
+                        sys.exit()
 
                 if event.type == pg.KEYUP:  # key released
                     if event.key == pg.K_LEFT:
-                        if self.currentDirectionIndex == 0:
-                            self.currentDirectionIndex = self.numberOfDirections - 1
-                        else:
-                            self.currentDirectionIndex = self.currentDirectionIndex - 1 
-                        self.playerEntity.setDirection(self.intercardinalDirectionValues[self.currentDirectionIndex])
-                    
+                        self.leftPressed = False
                     elif event.key == pg.K_RIGHT:
-                        self.currentDirectionIndex = (self.currentDirectionIndex + 1) % self.numberOfDirections
-                        self.playerEntity.setDirection(self.intercardinalDirectionValues[self.currentDirectionIndex])
-
+                        self.rightPressed = False
                     elif event.key == pg.K_UP:
                         self.throttlePressed = False
-                    
                     elif event.key == pg.K_DOWN:
                         self.brakePressed = False
+
+            if self.leftPressed:
+                self.currentAngle = (self.currentAngle + 1) % self.numAngles
+                self.playerEntity.setDirection(self.allAngles[self.currentAngle])
+            if self.rightPressed:
+                if self.currentAngle == 0:
+                    self.currentAngle = self.numAngles - 1
+                else:
+                    self.currentAngle = self.currentAngle - 1 
+                self.playerEntity.setDirection(self.allAngles[self.currentAngle])
 
             if self.throttlePressed:
                 self.playerEntity.addThrottle()

@@ -38,7 +38,7 @@ class PlayerEntity(PhysicsEntity):
         self.throttle = 0
 
     def addThrottle(self):
-        self.throttle = min(8, self.throttle + 0.07)
+        self.throttle = min(5, self.throttle + 0.05)
 
     def reduceThrottle(self):
         self.throttle = max(0, self.throttle - 0.1)
