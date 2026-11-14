@@ -8,14 +8,13 @@ from scripts.utils import *
 from math import sin, cos, radians, hypot
 #Agent parameters
 OBS_DIM = 9                 # how many numbers the agent sees
-N_ACTIONS = 9               # how many key combinations it can press
 FRAME_SKIP = 4              # frames per agent decision
 MAX_FRAMES = 2400           # 40 seconds at 60 fps, then the agent starts over
 
 
 STEERING = ["left", "straight", "right"]
 PEDALS = ["coast", "throttle", "brake"]
-
+N_ACTIONS = len(STEERING) * len(PEDALS)           # how many key combinations it can press
 class Game:
     def __init__(self, headless=False):        
         self.headless = headless
