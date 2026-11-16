@@ -32,25 +32,47 @@ class PhysicsEntity:
 
 
 class PlayerEntity(PhysicsEntity):
-    def __init__(self, game, id, entityType, position, size=None, velocity=[0, 0], imgPath=None, convert=True, colorKey=(0, 0, 0)):
+    def __init__(self, game, id, entityType, position, initialDirection=(1, 0), size=None, velocity=[0, 0], imgPath=None, convert=True, colorKey=(0, 0, 0)):
         PhysicsEntity.__init__(self, game, id, entityType, position, size, velocity, imgPath, convert, colorKey)
         self.gas = 0
+        self.currentSpeedX = 0
+        self.currentSpeedY = 0
+        self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = initialDirection
 
     def throttle(self):
         self.gas = min(5, self.gas + 0.05)
+
+    def reverse(self):
+        self.gas = max(-1, self.gas - 0.05)
 
     def brake(self):
         self.gas = max(0, self.gas - 0.08)
 
     def coast(self):
+        if self.gas > 0:
+            self.forwardCoast()
+        elif self.gas < 0:
+            self.reverseCoast()
+
+    def forwardCoast(self):
         self.gas = max(0, self.gas - 0.03)
 
+    def reverseCoast(self):
+        self.gas = min(0, self.gas + 0.03)
+
     def setDirection(self, direction):
-        self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = direction
+        if self.currentSpeedX or self.currentSpeedY:
+            self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = direction
+            return True
+        else:
+            return False
 
     def update(self):
-        potentialPositionX = self.position[0] + self.gas * self.game.horizontalMovement[self.id]
-        potentialPositionY = self.position[1] + self.gas * self.game.verticalMovement[self.id]
+        self.currentSpeedX = self.gas * self.game.horizontalMovement[self.id]
+        self.currentSpeedY = self.gas * self.game.verticalMovement[self.id]
+
+        potentialPositionX = self.position[0] + self.currentSpeedX
+        potentialPositionY = self.position[1] + self.currentSpeedY
 
         self.position[0] = min(max(0, potentialPositionX), CONTAINER_WIDTH - self.size[0])
         self.position[1] = min(max(0, potentialPositionY), CONTAINER_HEIGHT - self.size[1])
