@@ -18,6 +18,12 @@ STEERING = ["left", "straight", "right"]
 PEDALS = ["coast", "throttle", "reverse", "brake"]
 N_ACTIONS = len(STEERING) * len(PEDALS)           # how many key combinations it can press
 
+POINTER_MAGNITUDE = 80
+POINTER_RECT_LENGTH = 15
+
+ACCEPTED_DISTANCE_ERROR = 12
+ACCEPTED_HEADING_ERROR = 15
+
 
 class Game:
     def __init__(self, headless=False):        
@@ -79,20 +85,18 @@ class Game:
 
 
     def headingError(self): #Checks how far off the car's angle is from the angle of the parking spot
-        return abs((self.playerEntity.getCurrentAngle() - self.spotAngle + 180) % 360 - 180)
+        return abs((self.playerEntity.getAngle() - self.spotAngle + 180) % 360 - 180)
 
 
     def isParked(self): #Checks if the car is parked in the spot, based on distance, heading error, and speed
-        acceptedDistanceError = 12
-        acceptedHeadingError = 15
-        acceptedSpeed = 0.5
-        return self.distance() < acceptedDistanceError and self.headingError() < acceptedHeadingError and self.playerEntity.gas < acceptedSpeed
+        return self.distance() < ACCEPTED_DISTANCE_ERROR and self.headingError() < ACCEPTED_HEADING_ERROR and not self.playerEntity.isMoving()
 
 
     def observe(self):
         x, y = self.playerEntity.position 
-        hx, hy = self.allAngles[self.playerEntity.getCurrentAngle()]
-        rel = radians(self.playerEntity.getCurrentAngle() - self.spotAngle)
+        hx, hy = self.allAngles[self.playerEntity.getAngle()]
+        rel = radians(self.playerEntity.getAngle() - self.spotAngle)
+        
         #Networks work better with numbers between -1 and 1 thats why we normalize the values.
         return np.array([
             (self.spot[0] - x - 16) / CONTAINER_WIDTH,
@@ -139,14 +143,15 @@ class Game:
 
 
     def update(self):
+        # adjust angle
         if self.leftPressed or self.rightPressed:
-            self.playerEntity.setAngle((self.playerEntity.getCurrentAngle() + self.leftPressed - self.rightPressed))
+            self.playerEntity.setAngle((self.playerEntity.getAngle() + self.leftPressed - self.rightPressed))
 
         # adjust speed based on current action
-        if self.throttlePressed:
+        if self.throttlePressed and self.playerEntity.isInDrive():
             self.playerEntity.throttle()
             self.currentAction = "throttle"
-        elif self.reversePressed:
+        elif self.reversePressed and self.playerEntity.isInReverse():
             self.playerEntity.reverse()
             self.currentAction = "reverse"
         elif self.brakePressed:
@@ -156,14 +161,14 @@ class Game:
             self.playerEntity.coast()
             self.currentAction = "coast"
 
-        # update player entity
         self.playerEntity.update()
 
-    def draw(self, fps=60):
+
+    def render(self, fps=FPS):
         # reset screen
         self.container.fill((14, 140, 160))
 
-        #parking spot
+        # parking spot
         spot = pg.Rect(0, 0, 48, 48)
         spot.center = (int(self.spot[0]), int(self.spot[1]))
         pg.draw.rect(self.container, (250, 210, 60), spot, 3)
@@ -172,26 +177,23 @@ class Game:
                      (spot.centerx + fx * 20, spot.centery + fy * 22), 3)
 
         # write text
-        self.container.blit(self.myFont.render(f"{self.playerEntity.getCurrentAngle():03d}° {self.currentAction}", True, (0, 0, 0)), (30, 30))
+        self.container.blit(self.myFont.render(f"{self.playerEntity.getAngle():03d}° {self.currentAction}", True, (0, 0, 0)), (30, 30))
 
         # update and render player entity
         self.playerEntity.render(self.container)
 
         # draw square where player is headed
-        x, y = self.allAngles[self.playerEntity.getCurrentAngle()]
-        magnitude = 80
-        playerPosition = self.playerEntity.position
-        playerSize = self.playerEntity.size
-        rectLength = 15
-        pg.draw.rect(self.container, (0, 0, 0), (playerPosition[0] + (x * magnitude) + playerSize[0]/2 -rectLength/2, 
-                                                    playerPosition[1] + (y * magnitude) + playerSize[1]/2 -rectLength/2,
-                                                    rectLength,
-                                                    rectLength))
+        x, y = self.allAngles[self.playerEntity.getAngle()]
+        pg.draw.rect(self.container, (0, 0, 0), (self.playerEntity.position[0] + (x * POINTER_MAGNITUDE) + self.playerEntity.size[0]/2 -POINTER_RECT_LENGTH/2, 
+                                                    self.playerEntity.position[1] + (y * POINTER_MAGNITUDE) + self.playerEntity.size[1]/2 -POINTER_RECT_LENGTH/2,
+                                                    POINTER_RECT_LENGTH,
+                                                    POINTER_RECT_LENGTH))
 
         # render container onto screen
         self.screen.blit(pg.transform.scale(self.container, (SCREEN_WIDTH, SCREEN_HEIGHT)), (0, 0))
         pg.display.update()  # update the display with any changes
-        self.clock.tick(60)
+        self.clock.tick(FPS)
+
 
     def run(self):
         while True:
@@ -230,10 +232,11 @@ class Game:
             self.update()
 
             if self.isParked():
-                print("parked!")
                 self.reset()
 
-            self.draw()
+            # NOTE: If headless, probably shouldn't render
+            self.render()
+
 
 if __name__ == "__main__":
     Game().run()

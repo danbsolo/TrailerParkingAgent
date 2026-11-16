@@ -34,7 +34,6 @@ class PhysicsEntity:
 class PlayerEntity(PhysicsEntity):
     def __init__(self, game, id, entityType, position, initialAngle, size=None, velocity=[0, 0], imgPath=None, convert=True, colorKey=(0, 0, 0)):
         PhysicsEntity.__init__(self, game, id, entityType, position, size, velocity, imgPath, convert, colorKey)
-        
         self.gas = 0
         self.currentSpeedX = 0
         self.currentSpeedY = 0
@@ -50,9 +49,6 @@ class PlayerEntity(PhysicsEntity):
         self.angle = self.initialAngle
         self.setAngle(self.initialAngle)
         self.position = list(self.initialPosition)
-
-    def getCurrentAngle(self):
-        return self.angle
 
     def throttle(self):
         self.gas = min(5, self.gas + 0.05)
@@ -75,6 +71,9 @@ class PlayerEntity(PhysicsEntity):
     def reverseCoast(self):
         self.gas = min(0, self.gas + 0.03)
 
+    def getAngle(self):
+        return self.angle
+
     def setAngle(self, angle):
         if not self.isMoving():
             return
@@ -85,13 +84,16 @@ class PlayerEntity(PhysicsEntity):
             angle = 0
 
         self.angle = angle
-        self.setDirection(self.game.allAngles[angle])
-
-    def setDirection(self, direction):
-        self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = direction
+        self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = self.game.allAngles[angle]
 
     def isMoving(self):
         return self.currentSpeedX or self.currentSpeedY
+
+    def isInDrive(self):
+        return self.gas >= 0
+
+    def isInReverse(self):
+        return self.gas <= 0
 
     def update(self):
         self.currentSpeedX = self.gas * self.game.horizontalMovement[self.id]
