@@ -32,12 +32,27 @@ class PhysicsEntity:
 
 
 class PlayerEntity(PhysicsEntity):
-    def __init__(self, game, id, entityType, position, initialDirection=(1, 0), size=None, velocity=[0, 0], imgPath=None, convert=True, colorKey=(0, 0, 0)):
+    def __init__(self, game, id, entityType, position, initialAngle, size=None, velocity=[0, 0], imgPath=None, convert=True, colorKey=(0, 0, 0)):
         PhysicsEntity.__init__(self, game, id, entityType, position, size, velocity, imgPath, convert, colorKey)
+        
         self.gas = 0
         self.currentSpeedX = 0
         self.currentSpeedY = 0
-        self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = initialDirection
+        self.initialPosition = list(position)
+        self.initialAngle = initialAngle
+        self.angle = initialAngle
+        self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = self.game.allAngles[initialAngle]
+
+    def reset(self):
+        self.gas = 0
+        self.currentSpeedX = 0
+        self.currentSpeedY = 0
+        self.angle = self.initialAngle
+        self.setAngle(self.initialAngle)
+        self.position = list(self.initialPosition)
+
+    def getCurrentAngle(self):
+        return self.angle
 
     def throttle(self):
         self.gas = min(5, self.gas + 0.05)
@@ -60,12 +75,23 @@ class PlayerEntity(PhysicsEntity):
     def reverseCoast(self):
         self.gas = min(0, self.gas + 0.03)
 
+    def setAngle(self, angle):
+        if not self.isMoving():
+            return
+
+        if angle < 0:
+            angle = self.game.numAngles -1
+        elif angle >= self.game.numAngles:
+            angle = 0
+
+        self.angle = angle
+        self.setDirection(self.game.allAngles[angle])
+
     def setDirection(self, direction):
-        if self.currentSpeedX or self.currentSpeedY:
-            self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = direction
-            return True
-        else:
-            return False
+        self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = direction
+
+    def isMoving(self):
+        return self.currentSpeedX or self.currentSpeedY
 
     def update(self):
         self.currentSpeedX = self.gas * self.game.horizontalMovement[self.id]

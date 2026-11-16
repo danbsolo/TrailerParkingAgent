@@ -7,6 +7,7 @@ from scripts.header import *
 from scripts.utils import *
 from math import sin, cos, radians, hypot
 
+
 #Agent parameters
 OBS_DIM = 9                 # how many numbers the agent sees
 FRAME_SKIP = 4              # frames per agent decision
@@ -14,7 +15,7 @@ MAX_FRAMES = 2400           # 40 seconds at 60 fps, then the agent starts over
 
 
 STEERING = ["left", "straight", "right"]
-PEDALS = ["coast", "throttle", "brake", "reverse"]
+PEDALS = ["coast", "throttle", "reverse", "brake"]
 N_ACTIONS = len(STEERING) * len(PEDALS)           # how many key combinations it can press
 
 
@@ -44,14 +45,13 @@ class Game:
             self.allReverseAngles.append((-x, -y))
         
         self.numAngles = len(self.allAngles)
-        self.currentAngle = 0
         
         self.assets = {}
         self.horizontalMovement = {}
         self.verticalMovement = {}
 
         self.playerId = 0
-        self.playerEntity = PlayerEntity(self, self.playerId, "player", (60/CONTAINER_DIVIDER, 480/CONTAINER_DIVIDER), self.allAngles[self.currentAngle], (32, 32), imgPath=imgPath)
+        self.playerEntity = PlayerEntity(self, self.playerId, "player", (60/CONTAINER_DIVIDER, 480/CONTAINER_DIVIDER), 0, size=(32, 32), imgPath=imgPath)
 
         self.throttlePressed = False
         self.reversePressed = False
@@ -63,10 +63,7 @@ class Game:
 
 
     def reset(self):
-        self.playerEntity.position = [60/CONTAINER_DIVIDER, 480/CONTAINER_DIVIDER]
-        self.playerEntity.gas = 0
-        self.currentAngle = 0
-        self.playerEntity.setDirection(self.allAngles[self.currentAngle])
+        self.playerEntity.reset()
 
         self.spot = (random.uniform(500, 920), random.uniform(80, 400))
         self.spotAngle = random.choice([0, 90, 180, 270])
@@ -82,7 +79,7 @@ class Game:
 
 
     def headingError(self): #Checks how far off the car's angle is from the angle of the parking spot
-        return abs((self.currentAngle - self.spotAngle + 180) % 360 - 180)
+        return abs((self.playerEntity.getCurrentAngle() - self.spotAngle + 180) % 360 - 180)
 
 
     def isParked(self): #Checks if the car is parked in the spot, based on distance, heading error, and speed
@@ -94,8 +91,8 @@ class Game:
 
     def observe(self):
         x, y = self.playerEntity.position 
-        hx, hy = self.allAngles[self.currentAngle]
-        rel = radians(self.currentAngle - self.spotAngle)
+        hx, hy = self.allAngles[self.playerEntity.getCurrentAngle()]
+        rel = radians(self.playerEntity.getCurrentAngle() - self.spotAngle)
         #Networks work better with numbers between -1 and 1 thats why we normalize the values.
         return np.array([
             (self.spot[0] - x - 16) / CONTAINER_WIDTH,
@@ -143,14 +140,7 @@ class Game:
 
     def update(self):
         if self.leftPressed or self.rightPressed:
-            potentialAngle = (self.currentAngle + self.leftPressed - self.rightPressed)
-            if potentialAngle < 0:
-                potentialAngle = self.numAngles -1
-            elif potentialAngle >= self.numAngles:
-                potentialAngle = 0
-
-            if self.playerEntity.setDirection(self.allAngles[potentialAngle]):
-                self.currentAngle = potentialAngle
+            self.playerEntity.setAngle((self.playerEntity.getCurrentAngle() + self.leftPressed - self.rightPressed))
 
         # adjust speed based on current action
         if self.throttlePressed:
@@ -182,13 +172,13 @@ class Game:
                      (spot.centerx + fx * 20, spot.centery + fy * 22), 3)
 
         # write text
-        self.container.blit(self.myFont.render(f"{self.currentAngle:03d}° {self.currentAction}", True, (0, 0, 0)), (30, 30))
+        self.container.blit(self.myFont.render(f"{self.playerEntity.getCurrentAngle():03d}° {self.currentAction}", True, (0, 0, 0)), (30, 30))
 
         # update and render player entity
         self.playerEntity.render(self.container)
 
         # draw square where player is headed
-        x, y = self.allAngles[self.currentAngle]
+        x, y = self.allAngles[self.playerEntity.getCurrentAngle()]
         magnitude = 80
         playerPosition = self.playerEntity.position
         playerSize = self.playerEntity.size
@@ -211,16 +201,16 @@ class Game:
                     sys.exit()
 
                 if event.type == pg.KEYDOWN:
-                    if event.key == pg.K_UP:
+                    if event.key == pg.K_LEFT:
+                        self.leftPressed = True
+                    elif event.key == pg.K_RIGHT:
+                        self.rightPressed = True
+                    elif event.key == pg.K_UP:
                         self.throttlePressed = True
                     elif event.key == pg.K_DOWN:
                         self.reversePressed = True
                     elif event.key == pg.K_x:
                         self.brakePressed = True
-                    elif event.key == pg.K_LEFT:
-                        self.leftPressed = True
-                    elif event.key == pg.K_RIGHT:
-                        self.rightPressed = True
                     elif event.key == pg.K_ESCAPE:
                         pg.quit()
                         sys.exit()
