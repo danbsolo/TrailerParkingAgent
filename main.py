@@ -85,7 +85,7 @@ class Game:
 
 
     def headingError(self): #Checks how far off the car's angle is from the angle of the parking spot
-        return abs((self.playerEntity.getAngle() - self.spotAngle + 180) % 360 - 180)
+        return abs(self.playerEntity.getAngle() - self.spotAngle)
 
 
     def isParked(self): #Checks if the car is parked in the spot, based on distance, heading error, and speed
