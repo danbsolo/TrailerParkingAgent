@@ -41,14 +41,12 @@ class Game:
             imgPath = None
 
         self.allAngles = []
-        self.allReverseAngles = []
 
         for angle in range(360):
             angle = radians(angle)
             x = cos(angle)
             y = -sin(angle)
             self.allAngles.append((x, y))
-            self.allReverseAngles.append((-x, -y))
         
         self.numAngles = len(self.allAngles)
         
@@ -145,7 +143,10 @@ class Game:
     def update(self):
         # adjust angle
         if self.leftPressed or self.rightPressed:
-            self.playerEntity.setAngle((self.playerEntity.getAngle() + self.leftPressed - self.rightPressed))
+            if self.playerEntity.isInDrive():
+                self.playerEntity.setAngle((self.playerEntity.getAngle() + self.leftPressed - self.rightPressed))
+            else:
+                self.playerEntity.setAngle((self.playerEntity.getAngle() - self.leftPressed + self.rightPressed))
 
         # adjust speed based on current action
         if self.throttlePressed and self.playerEntity.isInDrive():
