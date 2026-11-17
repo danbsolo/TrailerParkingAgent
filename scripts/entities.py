@@ -46,8 +46,7 @@ class PlayerEntity(PhysicsEntity):
         self.gas = 0
         self.currentSpeedX = 0
         self.currentSpeedY = 0
-        self.angle = self.initialAngle
-        self.setAngle(self.initialAngle)
+        self.setAngleForce(self.initialAngle)
         self.position = list(self.initialPosition)
 
     def throttle(self):
@@ -83,6 +82,9 @@ class PlayerEntity(PhysicsEntity):
         elif angle >= self.game.numAngles:
             angle = 0
 
+        self.setAngleForce(angle)
+
+    def setAngleForce(self, angle):
         self.angle = angle
         self.game.horizontalMovement[self.id], self.game.verticalMovement[self.id] = self.game.allAngles[angle]
 
