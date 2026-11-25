@@ -1,3 +1,5 @@
+import pygame as pg
+
 SCREEN_WIDTH = 1980
 SCREEN_HEIGHT = 1080
 

@@ -1,8 +1,7 @@
-import pygame as pg
 import sys
 import random
 import numpy as np
-from scripts.entities import PlayerEntity
+from scripts.entities import PlayerEntity, TrailerEntity
 from scripts.header import *
 from scripts.utils import *
 from math import sin, cos, radians, hypot
@@ -54,8 +53,7 @@ class Game:
         self.horizontalMovement = {}
         self.verticalMovement = {}
 
-        self.playerId = 0
-        self.playerEntity = PlayerEntity(self, self.playerId, "player", (60/CONTAINER_DIVIDER, 480/CONTAINER_DIVIDER), 0, size=(32, 32), imgPath=imgPath)
+        self.playerEntity = PlayerEntity(self, 0, "player", (100, 240), 0, size=(32, 32), imgPath=imgPath)
 
         self.throttlePressed = False
         self.reversePressed = False
@@ -64,6 +62,9 @@ class Game:
         self.rightPressed = False
         self.currentAction = "coast" # Manage the current action the agent is taking.
         self.reset()
+
+        #########
+        self.trailerEntity = TrailerEntity(self, 1, "trailer", (0, 0), (64, 32), self.playerEntity, imgPath="entities/trailer.png")
 
 
     def reset(self):
@@ -164,6 +165,9 @@ class Game:
 
         self.playerEntity.update()
 
+        #########
+        self.trailerEntity.update()
+
 
     def render(self, fps=FPS):
         # reset screen
@@ -183,6 +187,13 @@ class Game:
         # update and render player entity
         self.playerEntity.render(self.container)
 
+
+        #########
+        self.trailerEntity.render(self.container)
+        #########
+
+
+
         # draw square where player is headed
         x, y = self.allAngles[self.playerEntity.getAngle()]
         pg.draw.rect(self.container, (0, 0, 0), (self.playerEntity.position[0] + (x * POINTER_MAGNITUDE) + self.playerEntity.size[0]/2 -POINTER_RECT_LENGTH/2, 
@@ -194,6 +205,7 @@ class Game:
         self.screen.blit(pg.transform.scale(self.container, (SCREEN_WIDTH, SCREEN_HEIGHT)), (0, 0))
         pg.display.update()  # update the display with any changes
         self.clock.tick(FPS)
+
 
 
     def run(self):
