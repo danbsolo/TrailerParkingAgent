@@ -20,8 +20,8 @@ N_ACTIONS = len(STEERING) * len(PEDALS)           # how many key combinations it
 POINTER_MAGNITUDE = 80
 POINTER_RECT_LENGTH = 15
 
-ACCEPTED_DISTANCE_ERROR = 12
-ACCEPTED_HEADING_ERROR = 15
+ACCEPTED_DISTANCE_ERROR = 30
+ACCEPTED_HEADING_ERROR = 45
 
 
 class Game:
@@ -36,8 +36,10 @@ class Game:
             self.clock = pg.time.Clock()
             self.myFont = pg.font.SysFont("Consolas", 50, bold=True)
             imgPath = "entities/car.png"
+            trailerImgPath = "entities/trailer.png"
         else:
             imgPath = None
+            trailerImgPath = None
 
         self.allAngles = []
 
@@ -64,7 +66,7 @@ class Game:
         self.reset()
 
         #########
-        self.trailerEntity = TrailerEntity(self, 1, "trailer", (0, 0), (64, 32), self.playerEntity, imgPath="entities/trailer.png")
+        self.trailerEntity = TrailerEntity(self, 1, "trailer", (0, 0), (64, 32), self.playerEntity, imgPath=trailerImgPath)
 
 
     def reset(self):
@@ -84,7 +86,8 @@ class Game:
 
 
     def headingError(self): #Checks how far off the car's angle is from the angle of the parking spot
-        return abs(self.playerEntity.getAngle() - self.spotAngle)
+        diff = abs(self.playerEntity.getAngle() - self.spotAngle) % 360
+        return min(diff, 360 - diff)
 
 
     def isParked(self): #Checks if the car is parked in the spot, based on distance, heading error, and speed
@@ -119,7 +122,7 @@ class Game:
         self.rightPressed = steering == "right"
         self.throttlePressed = pedal == "throttle"
         self.brakePressed = pedal == "brake"
-
+        self.reversePressed = pedal == "reverse"
         hitWall = False
         for i in range(FRAME_SKIP):
             self.update()
@@ -129,7 +132,7 @@ class Game:
                 hitWall = True
 
         dist = self.distance()
-        reward = (self.prevDist - dist) / 10 - 0.01
+        reward = (self.prevDist - dist) / 10 - 0.01 / 5
         self.prevDist = dist
 
         parked = self.isParked()

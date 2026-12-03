@@ -124,8 +124,7 @@ class TrailerEntity(PhysicsEntity):
         self.angle = self.carEntity.angle
 
         # Car center (position is the top-left of the unrotated image)
-        carRect = self.carEntity.img.get_rect(topleft=self.carEntity.position)
-        carCenter = pg.math.Vector2(carRect.center)
+        carCenter = pg.math.Vector2(self.carEntity.position) + pg.math.Vector2(self.carEntity.size) / 2
 
         # Heading on screen. pygame rotates counter-clockwise and y points down,
         direction = self.game.allAngles[self.angle]
@@ -137,9 +136,9 @@ class TrailerEntity(PhysicsEntity):
         trailerCenter = carCenter - forward * distance
 
         # Store as top-left of the unrotated image, which is what render() expects
-        imgRect = self.img.get_rect(center=trailerCenter)
-        self.position[0] = imgRect.x
-        self.position[1] = imgRect.y
+        topLeft = trailerCenter - pg.math.Vector2(self.size) / 2
+        self.position[0] = topLeft.x
+        self.position[1] = topLeft.y
 
   
     def render(self, destinationSurface):
