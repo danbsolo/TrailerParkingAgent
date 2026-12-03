@@ -8,7 +8,7 @@ torch.set_num_threads(1)
 torch.distributions.Distribution.set_default_validate_args(False)
 
 STEPS_PER_UPDATE = 2048
-UPDATES = 2000
+UPDATES = 200
 EPOCHS = 10
 GAMMA = 0.99
 CLIP = 0.2
@@ -110,7 +110,10 @@ def update(policy, value, optimizer, all_obs, actions, old_log_probs, returns):
         values = value(obs).squeeze(-1)
         value_loss = ((values - returns) ** 2).mean()
 
-        loss = policy_loss + 0.5 * value_loss
+        # We need entropy since finding how to park the first time is hard so if not the agent will get stuck and never explore other options aka parking
+        entropy = dist.entropy().mean()
+
+        loss = policy_loss + 0.5 * value_loss - 0.01 * entropy
 
         optimizer.zero_grad()
         loss.backward()
