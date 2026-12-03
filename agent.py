@@ -6,13 +6,16 @@ from torch.distributions import Categorical
 from main import Game, N_ACTIONS, OBS_DIM
 torch.set_num_threads(1)
 torch.distributions.Distribution.set_default_validate_args(False)
+import matplotlib.pyplot as plt
+
 
 STEPS_PER_UPDATE = 2048
-UPDATES = 200
+UPDATES = 2000
 EPOCHS = 10
 GAMMA = 0.99
 CLIP = 0.2
 LR = 3e-4
+
 
 def to_tensor(x):
     return torch.tensor(x, dtype=torch.float32)
@@ -124,7 +127,7 @@ def train():
     env = Game(headless=True)
     policy, value, optimizer = make_agent()
     obs = env.reset()
-
+    reward_history = [] #for plotting the progress
     for i in range(UPDATES):
         all_obs, actions, log_probs, rewards, dones, parked_count, obs = collect(env, policy, obs)
 
@@ -139,7 +142,15 @@ def train():
             episodes = 1
 
         avg_reward = round(sum(rewards) / episodes, 1)
+        reward_history.append(avg_reward)
         print("Update: ", i, " avg reward:", avg_reward, " parked:", parked_count, "/", episodes)
+
+    # Plot the training progress
+    plt.plot(reward_history)
+    plt.xlabel("Update")
+    plt.ylabel("Average Reward")
+    plt.title("Training Progress")
+    plt.show()
 
     return policy
 
