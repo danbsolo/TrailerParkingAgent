@@ -207,7 +207,7 @@ class Game:
         # render container onto screen
         self.screen.blit(pg.transform.scale(self.container, (SCREEN_WIDTH, SCREEN_HEIGHT)), (0, 0))
         pg.display.update()  # update the display with any changes
-        self.clock.tick(FPS)
+        self.clock.tick(fps)
 
 
 
