@@ -150,6 +150,7 @@ def train():
     plt.xlabel("Update")
     plt.ylabel("Average Reward")
     plt.title("Training Progress")
+    plt.savefig("policyPlot.png")
     plt.show()
 
     return policy
