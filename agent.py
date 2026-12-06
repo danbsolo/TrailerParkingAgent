@@ -7,15 +7,17 @@ from main import Game, N_ACTIONS, OBS_DIM
 torch.set_num_threads(1)
 torch.distributions.Distribution.set_default_validate_args(False)
 import matplotlib.pyplot as plt
+import time
 
-
-STEPS_PER_UPDATE = 2048
+STEPS_PER_UPDATE = 4096
 UPDATES = 2000
 EPOCHS = 10
 GAMMA = 0.99
 CLIP = 0.2
 LR = 3e-4
 
+N_ENVS = 16 #basically how many games we run at once
+STEPS_PER_ENV = STEPS_PER_UPDATE // N_ENVS
 
 def to_tensor(x):
     return torch.tensor(x, dtype=torch.float32)
@@ -42,10 +44,10 @@ def act(policy, obs):
         dist = Categorical(logits=logits)
         action = dist.sample()
         log_prob = dist.log_prob(action)
-    return action.item(), log_prob.item()
+    return action.numpy(), log_prob.numpy() 
 
 
-def collect(env, policy, obs):
+def collect(envs, policy, obs):
     all_obs = []
     actions = []
     log_probs = []
@@ -53,43 +55,48 @@ def collect(env, policy, obs):
     dones = []
     parked_count = 0
 
-    for step in range(STEPS_PER_UPDATE):
-        action, log_prob = act(policy, obs)
-        next_obs, reward, done, parked = env.step(action)
+    for step in range(STEPS_PER_ENV):
+        step_actions, step_log_probs = act(policy, obs)
+        step_rewards = np.zeros(N_ENVS)
+        step_dones = np.zeros(N_ENVS)
+        all_obs.append(obs.copy())
+        for i, env in enumerate(envs):
+            next_obs, reward, done, parked = env.step(step_actions[i])
+            step_rewards[i] = reward
+            step_dones[i] = done
+            if parked:
+                parked_count += 1
+            if done:
+                next_obs = env.reset()   # only THIS car restarts
+            obs[i] = next_obs
+        actions.append(step_actions)
+        log_probs.append(step_log_probs)
+        rewards.append(step_rewards)
+        dones.append(step_dones)
 
-        all_obs.append(obs)
-        actions.append(action)
-        log_probs.append(log_prob)
-        rewards.append(reward)
-        dones.append(done)
-
-        if parked:
-            parked_count += 1
-        if done:
-            obs = env.reset()
-        else:
-            obs = next_obs
-
-    return all_obs, actions, log_probs, rewards, dones, parked_count, obs
+    return np.array(all_obs), np.array(actions), np.array(log_probs), np.array(rewards), np.array(dones), parked_count, obs
 
 
 def compute_returns(rewards, dones, last_value):
-    returns = []
+    T = len(rewards)
+    returns = np.zeros_like(rewards)
     running = last_value
 
     # walk backwards through the steps
-    for i in range(len(rewards) - 1, -1, -1):
-        if dones[i]:
-            running = 0.0
-        running = rewards[i] + GAMMA * running
-        returns.append(running)
+    for t in reversed(range(T)):
+        running = rewards[t] + GAMMA * running * (1 - dones[t])
+        returns[t] = running
 
-    returns.reverse()
+
     return to_tensor(returns)
 
 
 def update(policy, value, optimizer, all_obs, actions, old_log_probs, returns):
-    obs = to_tensor(np.array(all_obs))
+    all_obs = all_obs.reshape(-1, OBS_DIM)
+    actions = actions.reshape(-1)
+    old_log_probs = old_log_probs.reshape(-1)
+    returns = returns.reshape(-1)
+    obs = to_tensor(np.array(all_obs)) 
     actions = torch.tensor(actions)
     old_log_probs = torch.tensor(old_log_probs)
 
@@ -124,24 +131,30 @@ def update(policy, value, optimizer, all_obs, actions, old_log_probs, returns):
 
 
 def train():
-    env = Game(headless=True)
+    envs = []
+    obs = []
+    for i in range(N_ENVS):
+        env = Game(headless=True)
+        envs.append(env)
+        obs.append(env.reset())
+    obs = np.array(obs)
+
     policy, value, optimizer = make_agent()
-    obs = env.reset()
     reward_history = [] #for plotting the progress
     for i in range(UPDATES):
-        all_obs, actions, log_probs, rewards, dones, parked_count, obs = collect(env, policy, obs)
+        all_obs, actions, log_probs, rewards, dones, parked_count, obs = collect(envs, policy, obs)
 
         with torch.no_grad():
-            last_value = value(to_tensor(obs)).item()
+            last_value = value(to_tensor(obs)).squeeze(-1).numpy()
 
         returns = compute_returns(rewards, dones, last_value)
         update(policy, value, optimizer, all_obs, actions, log_probs, returns)
 
-        episodes = sum(dones)
+        episodes = dones.sum()
         if episodes == 0:
             episodes = 1
 
-        avg_reward = round(sum(rewards) / episodes, 1)
+        avg_reward = round(rewards.sum() / episodes, 1)
         reward_history.append(avg_reward)
         print("Update: ", i, " avg reward:", avg_reward, " parked:", parked_count, "/", episodes)
 
@@ -171,6 +184,9 @@ def watch(policy):
 
 
 if __name__ == "__main__":
+    start = time.perf_counter()
     policy = train()
+    end = time.perf_counter()
+    print("Training took", round(end - start, 1), "seconds")
     torch.save(policy.state_dict(), "policy.pt")
     watch(policy)
