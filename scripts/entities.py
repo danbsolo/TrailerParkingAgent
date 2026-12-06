@@ -105,38 +105,75 @@ class PlayerEntity(PhysicsEntity):
         self.rect.x = self.position[0] = self.position[0] + self.currentSpeedX
         self.rect.y = self.position[1] = self.position[1] + self.currentSpeedY
 
-
 class TrailerEntity(PhysicsEntity):
     def __init__(self, game, id, entityType, position, size, carEntity, velocity=[0, 0], imgPath=None, convert=True, colorKey=(0, 0, 0)):
         super().__init__(game, id, entityType, position, size, velocity, imgPath, convert, colorKey)
         self.carEntity = carEntity
-        self.angle = carEntity.angle
         self.hitchGap = 1
+        self.maxHitchAngle = 60  # degrees the trailer may fold relative to the car (stops it folding through the car)
+
+        # Distance from the trailer's center to the hitch point
+        self.drawbar = self.size[0] / 2 + self.hitchGap
+
+        # The trailer now has its OWN heading (unit vector), starting out lined up with the car
+        self.forward = self.getCarForward()
+        self.angle = self.vectorToAngle(self.forward)
+        self.lastHitch = self.getHitchPoint()
+
+
+    def reset(self):
+        self.forward = self.getCarForward()
+        self.angle = self.vectorToAngle(self.forward)
+        self.lastHitch = self.getHitchPoint()
+
+    def getCarForward(self):
+        direction = self.game.allAngles[self.carEntity.angle]
+        return pg.math.Vector2(direction[0], direction[1])
+
+
+    def getHitchPoint(self):
+        # Middle of the car's rear edge
+        carCenter = pg.math.Vector2(self.carEntity.position) + pg.math.Vector2(self.carEntity.size) / 2
+        return carCenter - self.getCarForward() * (self.carEntity.size[0] / 2)
+
+
+    def vectorToAngle(self, vector):
+        # Inverse of allAngles: pygame rotates counter-clockwise and y points down, hence -y
+        return math.degrees(math.atan2(-vector.y, vector.x)) % 360
 
 
     def update(self):
-        ## Used Claude to help with this code
-        self.angle = self.carEntity.angle
+        carForward = self.getCarForward()
+        hitch = self.getHitchPoint()
 
-        # Car center (position is the top-left of the unrotated image)
-        carCenter = pg.math.Vector2(self.carEntity.position) + pg.math.Vector2(self.carEntity.size) / 2
+        # How far the hitch moved this frame (negative along the car's heading when reversing)
+        hitchMove = hitch - self.lastHitch
+        self.lastHitch = hitch
 
-        # Heading on screen. pygame rotates counter-clockwise and y points down,
-        direction = self.game.allAngles[self.angle]
-        forward = pg.math.Vector2(direction[0], direction[1])
+        # Only the sideways part of that movement can turn the trailer, because the
+        # trailer's wheels stop it sliding sideways
+        sideways = pg.math.Vector2(-self.forward.y, self.forward.x)
+        lateral = hitchMove.dot(sideways)
 
-        # Distance between the two centers: half of each body plus a hitch gap
-        distance = (self.carEntity.size[0] / 2) + (self.size[0] / 2) + self.hitchGap  # final part is a hitch gap
+        # Swing the trailer's heading toward where the hitch was pulled/pushed
+        newForward = self.forward * self.drawbar + sideways * lateral
+        self.forward = newForward.normalize()
 
-        trailerCenter = carCenter - forward * distance
+        # Don't let the trailer fold further than maxHitchAngle relative to the car
+        relative = (carForward.angle_to(self.forward) + 180) % 360 - 180
+        if abs(relative) > self.maxHitchAngle:
+            clamped = max(-self.maxHitchAngle, min(self.maxHitchAngle, relative))
+            self.forward = carForward.rotate(clamped)
 
-        # Store as top-left of the unrotated image, which is what render() expects
+        # Trailer center sits one drawbar length behind the hitch, along ITS OWN heading
+        trailerCenter = hitch - self.forward * self.drawbar
         topLeft = trailerCenter - pg.math.Vector2(self.size) / 2
 
+        self.angle = self.vectorToAngle(self.forward)
         self.rect.x = self.position[0] = topLeft.x
         self.rect.y = self.position[1] = topLeft.y
 
-  
+
     def render(self, destinationSurface):
         ## This code is taken and adapted from https://stackoverflow.com/a/54714144
         currentImage = self.img

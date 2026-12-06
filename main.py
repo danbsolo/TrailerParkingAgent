@@ -20,8 +20,11 @@ N_ACTIONS = len(STEERING) * len(PEDALS)           # how many key combinations it
 POINTER_MAGNITUDE = 80
 POINTER_RECT_LENGTH = 15
 
-ACCEPTED_DISTANCE_ERROR = 30
+ACCEPTED_DISTANCE_ERROR = 30 # was 30
 ACCEPTED_HEADING_ERROR = 45
+
+PARKING_SPOT_SIZE_X = 48
+PARKING_SPOT_SIZE_Y = 48
 
 
 class Game:
@@ -37,6 +40,12 @@ class Game:
             self.myFont = pg.font.SysFont("Consolas", 50, bold=True)
             imgPath = "entities/car.png"
             trailerImgPath = "entities/trailer.png"
+
+            pg.mixer.init()
+            self.coinSound = pg.mixer.Sound(os.path.join("data", "sounds", "pickupCoin.wav"))
+            self.coinSound.set_volume(0.2)
+            self.crashSound = pg.mixer.Sound(os.path.join("data", "sounds", "crash.wav"))
+            self.crashSound.set_volume(0.2)
         else:
             imgPath = None
             trailerImgPath = None
@@ -56,7 +65,8 @@ class Game:
         self.verticalMovement = {}
 
         self.playerEntity = PlayerEntity(self, 0, "player", (100, 240), 0, size=(32, 32), imgPath=imgPath)
-        
+        self.trailerEntity = TrailerEntity(self, 1, "trailer", (0, 0), (64, 32), self.playerEntity, imgPath=trailerImgPath)
+
         self.throttlePressed = False
         self.reversePressed = False
         self.brakePressed = False
@@ -66,16 +76,25 @@ class Game:
 
         self.walls = []
         
-        self.reset()
-
-        #########
-        self.trailerEntity = TrailerEntity(self, 1, "trailer", (0, 0), (64, 32), self.playerEntity, imgPath=trailerImgPath)
+        self.reset(0)
+        
         
 
-    def reset(self):
-        self.playerEntity.reset()
+    def reset(self, reason=0):
+        # REASON:
+        ## 0 = neutral
+        ## 1 = parked
+        ## -1 = collided
 
-        self.spot = (random.uniform(500, 920), random.uniform(80, 400))
+        if reason == 1:
+            self.coinSound.play()
+        elif reason == -1:
+            self.crashSound.play()
+
+        self.playerEntity.reset()
+        self.trailerEntity.reset()
+
+        self.spot = (random.uniform(500, 725), random.uniform(140, 340))
         self.spotAngle = random.choice([0, 90, 180, 270])
         self.frames = 0
         self.prevScore = self.parkingScore()
@@ -86,8 +105,18 @@ class Game:
         # border walls
         self.walls.append(pg.Rect(0, 0, CONTAINER_WIDTH, 5))
         self.walls.append(pg.Rect(0, 0, 5, CONTAINER_HEIGHT))
-        self.walls.append(pg.Rect(0, CONTAINER_HEIGHT-5, CONTAINER_WIDTH, CONTAINER_HEIGHT))
-        self.walls.append(pg.Rect(CONTAINER_WIDTH-5, 0, CONTAINER_WIDTH, CONTAINER_HEIGHT))
+        self.walls.append(pg.Rect(0, CONTAINER_HEIGHT-5, CONTAINER_WIDTH, 5))
+        self.walls.append(pg.Rect(CONTAINER_WIDTH-5, 0, 5, CONTAINER_HEIGHT))
+
+        # walls around parking spot
+        if self.spotAngle in [0, 90, 180]: # top wall
+            self.walls.append(pg.Rect(self.spot[0]-(PARKING_SPOT_SIZE_X/2), self.spot[1]-(PARKING_SPOT_SIZE_Y/2)-10, PARKING_SPOT_SIZE_X, 10))
+        if self.spotAngle in [0, 90, 270]: # right wall
+            self.walls.append(pg.Rect(self.spot[0]+(PARKING_SPOT_SIZE_X/2), self.spot[1]-(PARKING_SPOT_SIZE_Y/2), 10, PARKING_SPOT_SIZE_Y))
+        if self.spotAngle in [0, 180, 270]: # bottom wall
+            self.walls.append(pg.Rect(self.spot[0]-(PARKING_SPOT_SIZE_X/2), self.spot[1]+(PARKING_SPOT_SIZE_Y/2), PARKING_SPOT_SIZE_X, 10))
+        if self.spotAngle in [90, 180, 270]: # left wall
+            self.walls.append(pg.Rect(self.spot[0]-(PARKING_SPOT_SIZE_X/2)-10, self.spot[1]-(PARKING_SPOT_SIZE_Y/2), 10, PARKING_SPOT_SIZE_Y))
 
         return self.observe()
 
@@ -148,7 +177,7 @@ class Game:
         self.brakePressed = pedal == "brake"
         self.reversePressed = pedal == "reverse"
         hitWall = False
-        
+
         for i in range(FRAME_SKIP):
             self.update()
             self.frames += 1
@@ -201,7 +230,7 @@ class Game:
         self.container.fill((14, 140, 160))
 
         # parking spot
-        spot = pg.Rect(0, 0, 48, 48)
+        spot = pg.Rect(0, 0, PARKING_SPOT_SIZE_X, PARKING_SPOT_SIZE_Y)
         spot.center = (int(self.spot[0]), int(self.spot[1]))
         pg.draw.rect(self.container, (250, 210, 60), spot, 3)
         fx, fy = self.allAngles[self.spotAngle]
@@ -270,8 +299,10 @@ class Game:
 
             self.update()
 
-            if self.isParked() or self.hasCollided():
-                self.reset()
+            if self.isParked():
+                self.reset(1)
+            elif self.hasCollided():
+                self.reset(-1)
 
             # NOTE: If headless, probably shouldn't render
             self.render()
