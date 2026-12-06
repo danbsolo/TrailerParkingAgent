@@ -148,11 +148,11 @@ class Game:
         self.brakePressed = pedal == "brake"
         self.reversePressed = pedal == "reverse"
         hitWall = False
+        
         for i in range(FRAME_SKIP):
             self.update()
             self.frames += 1
-            x, y = self.playerEntity.position
-            if x <= 0 or y <= 0 or x >= CONTAINER_WIDTH - 32 or y >= CONTAINER_HEIGHT - 32:
+            if self.hasCollided():
                 hitWall = True
 
         score = self.parkingScore()
