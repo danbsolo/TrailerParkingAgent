@@ -11,7 +11,7 @@ class PhysicsEntity:
         self.position = list(position)  # list() makes a new reference to a new list
         self.size = size
         self.velocity = velocity
-        self.collisions = {"up": False, "down": False, "left": False, "right": False}
+        self.rect = pg.Rect(position[0], position[1], size[0], size[1])
 
         # Load image if applicable
         if imgPath:
@@ -102,13 +102,8 @@ class PlayerEntity(PhysicsEntity):
         self.currentSpeedX = self.gas * self.game.horizontalMovement[self.id]
         self.currentSpeedY = self.gas * self.game.verticalMovement[self.id]
 
-        potentialPositionX = self.position[0] + self.currentSpeedX
-        potentialPositionY = self.position[1] + self.currentSpeedY
-
-        self.position[0] = min(max(0, potentialPositionX), CONTAINER_WIDTH - self.size[0])
-        self.position[1] = min(max(0, potentialPositionY), CONTAINER_HEIGHT - self.size[1])
-
-
+        self.rect.x = self.position[0] = self.position[0] + self.currentSpeedX
+        self.rect.y = self.position[1] = self.position[1] + self.currentSpeedY
 
 
 class TrailerEntity(PhysicsEntity):
@@ -137,8 +132,9 @@ class TrailerEntity(PhysicsEntity):
 
         # Store as top-left of the unrotated image, which is what render() expects
         topLeft = trailerCenter - pg.math.Vector2(self.size) / 2
-        self.position[0] = topLeft.x
-        self.position[1] = topLeft.y
+
+        self.rect.x = self.position[0] = topLeft.x
+        self.rect.y = self.position[1] = topLeft.y
 
   
     def render(self, destinationSurface):
@@ -150,4 +146,4 @@ class TrailerEntity(PhysicsEntity):
         new_rect = rotatedImage.get_rect(center = currentImage.get_rect(topleft = self.position).center)
 
         destinationSurface.blit(rotatedImage, new_rect.topleft)
-        # pg.draw.rect(destinationSurface, (255, 0, 0), new_rect, 2)
+        pg.draw.rect(destinationSurface, (153, 0, 0), new_rect, 2)

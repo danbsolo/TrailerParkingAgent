@@ -56,18 +56,21 @@ class Game:
         self.verticalMovement = {}
 
         self.playerEntity = PlayerEntity(self, 0, "player", (100, 240), 0, size=(32, 32), imgPath=imgPath)
-
+        
         self.throttlePressed = False
         self.reversePressed = False
         self.brakePressed = False
         self.leftPressed = False
         self.rightPressed = False
         self.currentAction = "coast" # Manage the current action the agent is taking.
+
+        self.walls = []
+        
         self.reset()
 
         #########
         self.trailerEntity = TrailerEntity(self, 1, "trailer", (0, 0), (64, 32), self.playerEntity, imgPath=trailerImgPath)
-
+        
 
     def reset(self):
         self.playerEntity.reset()
@@ -76,6 +79,16 @@ class Game:
         self.spotAngle = random.choice([0, 90, 180, 270])
         self.frames = 0
         self.prevScore = self.parkingScore()
+
+        # NOTE: vision is to randomly add walls. Static for now.
+        self.walls.clear()
+
+        # border walls
+        self.walls.append(pg.Rect(0, 0, CONTAINER_WIDTH, 5))
+        self.walls.append(pg.Rect(0, 0, 5, CONTAINER_HEIGHT))
+        self.walls.append(pg.Rect(0, CONTAINER_HEIGHT-5, CONTAINER_WIDTH, CONTAINER_HEIGHT))
+        self.walls.append(pg.Rect(CONTAINER_WIDTH-5, 0, CONTAINER_WIDTH, CONTAINER_HEIGHT))
+
         return self.observe()
 
 
@@ -92,6 +105,12 @@ class Game:
 
     def isParked(self): #Checks if the car is parked in the spot, based on distance, heading error, and speed
         return self.distance() < ACCEPTED_DISTANCE_ERROR and self.headingError() < ACCEPTED_HEADING_ERROR and not self.playerEntity.isMoving()
+
+
+    def hasCollided(self): # Checks if the car has collided with another entity, like a wall
+        return (self.playerEntity.rect.collidelist(self.walls) != -1) or (self.trailerEntity.rect.collidelist(self.walls) != -1)
+
+    
     def parkingScore(self): # Higher is better: close, slow and lined up
         dist = self.distance()
         near = max(0, 1 - dist / 120) #how close
@@ -192,14 +211,13 @@ class Game:
         # write text
         self.container.blit(self.myFont.render(f"{self.playerEntity.getAngle():03d}° {self.currentAction}", True, (0, 0, 0)), (30, 30))
 
-        # update and render player entity
+        # update and render entities
         self.playerEntity.render(self.container)
-
-
-        #########
         self.trailerEntity.render(self.container)
-        #########
 
+        #####
+        for wall in self.walls:
+            pg.draw.rect(self.container, (158, 51, 51), wall)
 
 
         # draw square where player is headed
@@ -252,7 +270,7 @@ class Game:
 
             self.update()
 
-            if self.isParked():
+            if self.isParked() or self.hasCollided():
                 self.reset()
 
             # NOTE: If headless, probably shouldn't render
