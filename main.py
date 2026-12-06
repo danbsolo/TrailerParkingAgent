@@ -75,7 +75,7 @@ class Game:
         self.spot = (random.uniform(500, 920), random.uniform(80, 400))
         self.spotAngle = random.choice([0, 90, 180, 270])
         self.frames = 0
-        self.prevDist = self.distance()
+        self.prevScore = self.parkingScore()
         return self.observe()
 
 
@@ -92,7 +92,12 @@ class Game:
 
     def isParked(self): #Checks if the car is parked in the spot, based on distance, heading error, and speed
         return self.distance() < ACCEPTED_DISTANCE_ERROR and self.headingError() < ACCEPTED_HEADING_ERROR and not self.playerEntity.isMoving()
-
+    def parkingScore(self): # Higher is better: close, slow and lined up
+        dist = self.distance()
+        near = max(0, 1 - dist / 120) #how close
+        lined_up = 1 - self.headingError() / 180 #correct angle
+        slow = 1 - abs(self.playerEntity.gas) / 5# correct speed
+        return -dist / 10 + 10 * near * (lined_up + slow)
 
     def observe(self):
         x, y = self.playerEntity.position 
@@ -131,9 +136,9 @@ class Game:
             if x <= 0 or y <= 0 or x >= CONTAINER_WIDTH - 32 or y >= CONTAINER_HEIGHT - 32:
                 hitWall = True
 
-        dist = self.distance()
-        reward = (self.prevDist - dist) / 10 - 0.01 / 5
-        self.prevDist = dist
+        score = self.parkingScore()
+        reward = score - self.prevScore - 0.01
+        self.prevScore = score
 
         parked = self.isParked()
         if parked:
