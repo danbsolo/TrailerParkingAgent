@@ -184,7 +184,7 @@ class Game:
                 self.reachedApproach = True
 
 
-    def pathDistance(self)
+    def pathDistance(self):
         if self.reachedApproach:
             return self.distance()
         ax, ay = self.approachPoint()
