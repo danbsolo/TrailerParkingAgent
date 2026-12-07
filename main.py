@@ -8,9 +8,14 @@ from math import sin, cos, radians, hypot
 
 
 #Agent parameters
-OBS_DIM = 9                 # how many numbers the agent sees
+OBS_DIM = 13                # how many numbers the agent sees (9 + front/back/left/right wall rays)
 FRAME_SKIP = 4              # frames per agent decision
 MAX_FRAMES = 2400           # 40 seconds at 60 fps, then the agent starts over
+
+RAY_LENGTH = 200            # how far (pixels) the agent can "see" walls
+
+APPROACH_DISTANCE = 70      # how far in front of the spot's center the approach point is (just outside the opening)
+APPROACH_RADIUS = 30        # how close the car must get to the approach point before targeting the spot
 
 
 STEERING = ["left", "straight", "right"]
@@ -23,8 +28,8 @@ POINTER_RECT_LENGTH = 15
 ACCEPTED_DISTANCE_ERROR = 30 # was 30
 ACCEPTED_HEADING_ERROR = 45
 
-PARKING_SPOT_SIZE_X = 48
-PARKING_SPOT_SIZE_Y = 48
+PARKING_SPOT_SIZE_X = 64
+PARKING_SPOT_SIZE_Y = 64
 
 
 class Game:
@@ -97,6 +102,7 @@ class Game:
         self.spot = (random.uniform(500, 725), random.uniform(140, 340))
         self.spotAngle = random.choice([0, 90, 180, 270])
         self.frames = 0
+        self.reachedApproach = False
         self.prevScore = self.parkingScore()
 
         # NOTE: vision is to randomly add walls. Static for now.
@@ -132,6 +138,31 @@ class Game:
         return min(diff, 360 - diff)
 
 
+    def castRay(self, start, direction):
+        x, y = start
+        end = (x + direction[0] * RAY_LENGTH, y + direction[1] * RAY_LENGTH)
+        closest = RAY_LENGTH
+        for wall in self.walls:
+            hit = wall.clipline(start, end)
+            if hit:
+                for px, py in hit:
+                    closest = min(closest, hypot(px - x, py - y))
+        return closest / RAY_LENGTH
+
+
+    def wallRays(self):
+        car = self.playerEntity
+        carCenter = (car.position[0] + car.size[0] / 2, car.position[1] + car.size[1] / 2)
+        front = self.castRay(carCenter, self.allAngles[car.getAngle()])
+        tr = self.trailerEntity
+        trCenter = (tr.position[0] + tr.size[0] / 2, tr.position[1] + tr.size[1] / 2)
+        back = self.castRay(trCenter, (-tr.forward.x, -tr.forward.y))
+        left = self.castRay(carCenter, self.allAngles[(car.getAngle() + 90) % 360])
+        right = self.castRay(carCenter, self.allAngles[(car.getAngle() - 90) % 360])
+
+        return front, back, left, right
+
+
     def isParked(self): #Checks if the car is parked in the spot, based on distance, heading error, and speed
         return self.distance() < ACCEPTED_DISTANCE_ERROR and self.headingError() < ACCEPTED_HEADING_ERROR and not self.playerEntity.isMoving()
 
@@ -140,8 +171,29 @@ class Game:
         return (self.playerEntity.rect.collidelist(self.walls) != -1) or (self.trailerEntity.rect.collidelist(self.walls) != -1)
 
     
+    def approachPoint(self):
+        fx, fy = self.allAngles[self.spotAngle]
+        return (self.spot[0] - fx * APPROACH_DISTANCE, self.spot[1] - fy * APPROACH_DISTANCE)
+
+     # Once the car gets close to the approach point, switch the target to the spot itself
+    def updateApproach(self):
+        if not self.reachedApproach:
+            ax, ay = self.approachPoint()
+            x, y = self.playerEntity.position
+            if hypot(ax - (x + 16), ay - (y + 16)) < APPROACH_RADIUS:
+                self.reachedApproach = True
+
+
+    def pathDistance(self)
+        if self.reachedApproach:
+            return self.distance()
+        ax, ay = self.approachPoint()
+        x, y = self.playerEntity.position
+        return hypot(ax - (x + 16), ay - (y + 16)) + APPROACH_DISTANCE
+
+
     def parkingScore(self): # Higher is better: close, slow and lined up
-        dist = self.distance()
+        dist = self.pathDistance()
         near = max(0, 1 - dist / 120) #how close
         lined_up = 1 - self.headingError() / 180 #correct angle
         slow = 1 - abs(self.playerEntity.gas) / 5# correct speed
@@ -151,7 +203,8 @@ class Game:
         x, y = self.playerEntity.position 
         hx, hy = self.allAngles[self.playerEntity.getAngle()]
         rel = radians(self.playerEntity.getAngle() - self.spotAngle)
-        
+        front, back, left, right = self.wallRays()
+
         #Networks work better with numbers between -1 and 1 thats why we normalize the values.
         return np.array([
             (self.spot[0] - x - 16) / CONTAINER_WIDTH,
@@ -161,6 +214,10 @@ class Game:
             hx, hy,
             cos(rel), sin(rel),
             self.playerEntity.gas / 5,
+            front,
+            back,
+            left,
+            right,
         ])
 
     
@@ -184,6 +241,7 @@ class Game:
             if self.hasCollided():
                 hitWall = True
 
+        self.updateApproach()
         score = self.parkingScore()
         reward = score - self.prevScore - 0.01
         self.prevScore = score
@@ -192,7 +250,7 @@ class Game:
         if parked:
             reward += 100
         if hitWall:
-            reward -= 50
+            reward -= 10
         done = parked or hitWall or self.frames >= MAX_FRAMES
         return self.observe(), reward, done, parked
 
@@ -237,6 +295,11 @@ class Game:
         pg.draw.line(self.container, (250, 210, 60), spot.center,
                      (spot.centerx + fx * 20, spot.centery + fy * 22), 3)
 
+        # approach point (white = still heading there, grey = reached, now targeting the spot)
+        ax, ay = self.approachPoint()
+        approachColor = (120, 120, 120) if self.reachedApproach else (255, 255, 255)
+        pg.draw.circle(self.container, approachColor, (int(ax), int(ay)), APPROACH_RADIUS, 1)
+
         # write text
         self.container.blit(self.myFont.render(f"{self.playerEntity.getAngle():03d}° {self.currentAction}", True, (0, 0, 0)), (30, 30))
 
@@ -247,6 +310,22 @@ class Game:
         #####
         for wall in self.walls:
             pg.draw.rect(self.container, (158, 51, 51), wall)
+
+        front, back, left, right = self.wallRays()
+        car, tr = self.playerEntity, self.trailerEntity
+        cc = (car.position[0] + car.size[0] / 2, car.position[1] + car.size[1] / 2)
+        fx, fy = self.allAngles[car.getAngle()]
+        pg.draw.line(self.container, (0, 255, 0), cc,
+                     (cc[0] + fx * front * RAY_LENGTH, cc[1] + fy * front * RAY_LENGTH), 2)
+
+        tc = (tr.position[0] + tr.size[0] / 2, tr.position[1] + tr.size[1] / 2)
+        pg.draw.line(self.container, (255, 0, 255), tc,
+                     (tc[0] - tr.forward.x * back * RAY_LENGTH, tc[1] - tr.forward.y * back * RAY_LENGTH), 2)
+
+        for sideDist, offset in ((left, 90), (right, -90)):
+            sx, sy = self.allAngles[(car.getAngle() + offset) % 360]
+            pg.draw.line(self.container, (255, 255, 0), cc,
+                         (cc[0] + sx * sideDist * RAY_LENGTH, cc[1] + sy * sideDist * RAY_LENGTH), 2)
 
 
         # draw square where player is headed
@@ -298,6 +377,7 @@ class Game:
                         self.brakePressed = False
 
             self.update()
+            self.updateApproach()
 
             if self.isParked():
                 self.reset(1)

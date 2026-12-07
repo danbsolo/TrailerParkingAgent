@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 import time
 
 STEPS_PER_UPDATE = 4096
-UPDATES = 2000
+UPDATES = 5000
 EPOCHS = 10
 GAMMA = 0.99
 CLIP = 0.2
@@ -25,14 +25,18 @@ def to_tensor(x):
 
 def make_agent():
     policy = nn.Sequential(
-        nn.Linear(OBS_DIM, 64),
+        nn.Linear(OBS_DIM, 128),
         nn.Tanh(),
-        nn.Linear(64, N_ACTIONS),
+        nn.Linear(128, 128),
+        nn.Tanh(),
+        nn.Linear(128, N_ACTIONS),
     )
     value = nn.Sequential(
-        nn.Linear(OBS_DIM, 64),
+        nn.Linear(OBS_DIM, 128),
         nn.Tanh(),
-        nn.Linear(64, 1),
+        nn.Linear(128, 128),
+        nn.Tanh(),
+        nn.Linear(128, 1),
     )
     params = list(policy.parameters()) + list(value.parameters())
     optimizer = torch.optim.Adam(params, lr=LR)
