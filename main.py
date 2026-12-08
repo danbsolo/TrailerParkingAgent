@@ -14,7 +14,7 @@ MAX_FRAMES = 2400           # 40 seconds at 60 fps, then the agent starts over
 
 RAY_LENGTH = 200            # how far (pixels) the agent can "see" walls
 
-APPROACH_DISTANCE = 70      # how far in front of the spot's center the approach point is (just outside the opening)
+APPROACH_DISTANCE = 80      # how far in front of the spot's center the approach point is (just outside the opening)
 APPROACH_RADIUS = 30        # how close the car must get to the approach point before targeting the spot
 
 
@@ -173,7 +173,7 @@ class Game:
     
     def approachPoint(self):
         fx, fy = self.allAngles[self.spotAngle]
-        return (self.spot[0] - fx * APPROACH_DISTANCE, self.spot[1] - fy * APPROACH_DISTANCE)
+        return (self.spot[0] + fx * APPROACH_DISTANCE, self.spot[1] + fy * APPROACH_DISTANCE)
 
      # Once the car gets close to the approach point, switch the target to the spot itself
     def updateApproach(self):
