@@ -25,11 +25,11 @@ N_ACTIONS = len(STEERING) * len(PEDALS)           # how many key combinations it
 POINTER_MAGNITUDE = 80
 POINTER_RECT_LENGTH = 15
 
-ACCEPTED_DISTANCE_ERROR = 30 # was 30
+ACCEPTED_DISTANCE_ERROR = 60 # was 30
 ACCEPTED_HEADING_ERROR = 45
 
-PARKING_SPOT_SIZE_X = 64
-PARKING_SPOT_SIZE_Y = 64
+PARKING_SPOT_SIZE_X = 96
+PARKING_SPOT_SIZE_Y = 96
 
 
 class Game:
@@ -115,13 +115,13 @@ class Game:
         self.walls.append(pg.Rect(CONTAINER_WIDTH-5, 0, 5, CONTAINER_HEIGHT))
 
         # walls around parking spot
-        if self.spotAngle in [0, 90, 180]: # top wall
+        if self.spotAngle in [0, 270, 180]: # top wall
             self.walls.append(pg.Rect(self.spot[0]-(PARKING_SPOT_SIZE_X/2), self.spot[1]-(PARKING_SPOT_SIZE_Y/2)-10, PARKING_SPOT_SIZE_X, 10))
-        if self.spotAngle in [0, 90, 270]: # right wall
+        if self.spotAngle in [180, 90, 270]: # right wall
             self.walls.append(pg.Rect(self.spot[0]+(PARKING_SPOT_SIZE_X/2), self.spot[1]-(PARKING_SPOT_SIZE_Y/2), 10, PARKING_SPOT_SIZE_Y))
-        if self.spotAngle in [0, 180, 270]: # bottom wall
+        if self.spotAngle in [0, 180, 90]: # bottom wall
             self.walls.append(pg.Rect(self.spot[0]-(PARKING_SPOT_SIZE_X/2), self.spot[1]+(PARKING_SPOT_SIZE_Y/2), PARKING_SPOT_SIZE_X, 10))
-        if self.spotAngle in [90, 180, 270]: # left wall
+        if self.spotAngle in [90, 0, 270]: # left wall
             self.walls.append(pg.Rect(self.spot[0]-(PARKING_SPOT_SIZE_X/2)-10, self.spot[1]-(PARKING_SPOT_SIZE_Y/2), 10, PARKING_SPOT_SIZE_Y))
 
         return self.observe()
@@ -220,7 +220,8 @@ class Game:
             right,
         ])
 
-    
+    def parkingScore(self):
+        return 50
     #THIS IS WHAT THE AGENT WILL CALL TO TAKE AN ACTION
     def step(self, action):
         # turn the action number into a agents real move
@@ -248,7 +249,7 @@ class Game:
 
         parked = self.isParked()
         if parked:
-            reward += 100
+            reward += self.parkingScore(self)
         if hitWall:
             reward -= 10
         done = parked or hitWall or self.frames >= MAX_FRAMES
