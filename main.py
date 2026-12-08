@@ -8,14 +8,17 @@ from math import sin, cos, radians, hypot
 
 
 #Agent parameters
-OBS_DIM = 13                # how many numbers the agent sees (9 + front/back/left/right wall rays)
+OBS_DIM = 16                # how many numbers the agent sees (9 car + 4 wall rays + 3 trailer)
 FRAME_SKIP = 4              # frames per agent decision
 MAX_FRAMES = 2400           # 40 seconds at 60 fps, then the agent starts over
 
 RAY_LENGTH = 200            # how far (pixels) the agent can "see" walls
 
-APPROACH_DISTANCE = 80      # how far in front of the spot's center the approach point is (just outside the opening)
+APPROACH_DISTANCE = 160     # how far in front of the spot's center the approach point is (just outside the opening)
 APPROACH_RADIUS = 30        # how close the car must get to the approach point before targeting the spot
+APPROACH_HEADING_ERROR = 60 # the trailer must be at least this lined up for the approach point to count
+TURN_RANGE = 200            # within this distance of the approach point, the agent is rewarded for lining up the trailer
+TURN_REWARD = 10            # how much lining up the trailer near the approach point is worth
 
 
 STEERING = ["left", "straight", "right"]
@@ -128,14 +131,27 @@ class Game:
 
 
     #AGENT OBSERVATION FUNCTIONS
-    def distance(self): #Calculates the distance between the car and the parking spot
-        x, y = self.playerEntity.position
-        return hypot(self.spot[0] - (x + 16), self.spot[1] - (y + 16))
+    def trailerCenter(self):
+        tr = self.trailerEntity
+        return (tr.position[0] + tr.size[0] / 2, tr.position[1] + tr.size[1] / 2)
+
+    def distance(self): #Calculates the distance between the trailer and the parking spot (the trailer goes in first)
+        x, y = self.trailerCenter()
+        return hypot(self.spot[0] - x, self.spot[1] - y)
 
 
     def headingError(self): #Checks how far off the car's angle is from the angle of the parking spot
         diff = abs(self.playerEntity.getAngle() - self.spotAngle) % 360
         return min(diff, 360 - diff)
+
+    #Same as headingError but for the trailer
+    def trailerHeadingError(self):
+        diff = abs(self.trailerEntity.angle - self.spotAngle) % 360
+        return min(diff, 360 - diff)
+
+
+    def hitchAngle(self):
+        return (self.trailerEntity.angle - self.playerEntity.getAngle() + 180) % 360 - 180
 
 
     def castRay(self, start, direction):
@@ -163,8 +179,8 @@ class Game:
         return front, back, left, right
 
 
-    def isParked(self): #Checks if the car is parked in the spot, based on distance, heading error, and speed
-        return self.distance() < ACCEPTED_DISTANCE_ERROR and self.headingError() < ACCEPTED_HEADING_ERROR and not self.playerEntity.isMoving()
+    def isParked(self):
+        return self.distance() < ACCEPTED_DISTANCE_ERROR and self.trailerHeadingError() < ACCEPTED_HEADING_ERROR and not self.playerEntity.isMoving()
 
 
     def hasCollided(self): # Checks if the car has collided with another entity, like a wall
@@ -175,35 +191,47 @@ class Game:
         fx, fy = self.allAngles[self.spotAngle]
         return (self.spot[0] + fx * APPROACH_DISTANCE, self.spot[1] + fy * APPROACH_DISTANCE)
 
-     # Once the car gets close to the approach point, switch the target to the spot itself
+    def approachDistance(self):
+        ax, ay = self.approachPoint()
+        x, y = self.trailerCenter()
+        return hypot(ax - x, ay - y)
+
+     # Once the trailer is close to the approach point AND facing the right way, switch the target to the spot itself
     def updateApproach(self):
         if not self.reachedApproach:
-            ax, ay = self.approachPoint()
-            x, y = self.playerEntity.position
-            if hypot(ax - (x + 16), ay - (y + 16)) < APPROACH_RADIUS:
+            if self.approachDistance() < APPROACH_RADIUS and self.trailerHeadingError() < APPROACH_HEADING_ERROR:
                 self.reachedApproach = True
 
 
     def pathDistance(self):
         if self.reachedApproach:
             return self.distance()
-        ax, ay = self.approachPoint()
-        x, y = self.playerEntity.position
-        return hypot(ax - (x + 16), ay - (y + 16)) + APPROACH_DISTANCE
+        return self.approachDistance() + APPROACH_DISTANCE
 
 
-    def parkingScore(self): # Higher is better: close, slow and lined up
+    def parkingScore(self):
         dist = self.pathDistance()
         near = max(0, 1 - dist / 120) #how close
-        lined_up = 1 - self.headingError() / 180 #correct angle
+        lined_up = (1 + cos(radians(self.trailerHeadingError()))) / 2
         slow = 1 - abs(self.playerEntity.gas) / 5# correct speed
-        return -dist / 10 + 10 * near * (lined_up + slow)
+        straight = 1 - abs(self.hitchAngle()) / self.trailerEntity.maxHitchAngle # 1 = straight, 0 = jackknifed
+
+        if self.reachedApproach:
+            nearApproach = 1
+        else:
+            nearApproach = max(0, 1 - self.approachDistance() / TURN_RANGE)
+        turning = TURN_REWARD * nearApproach * lined_up
+
+        # multiplied (not added) so being close and slow only pays when the trailer is lined up
+        return -dist / 10 + 10 * near * lined_up * (1 + slow) + 3 * straight + turning
 
     def observe(self):
         x, y = self.playerEntity.position 
         hx, hy = self.allAngles[self.playerEntity.getAngle()]
         rel = radians(self.playerEntity.getAngle() - self.spotAngle)
         front, back, left, right = self.wallRays()
+
+        trel = radians(self.trailerEntity.angle - self.spotAngle)
 
         #Networks work better with numbers between -1 and 1 thats why we normalize the values.
         return np.array([
@@ -218,10 +246,12 @@ class Game:
             back,
             left,
             right,
+            cos(trel), sin(trel),
+            self.hitchAngle() / self.trailerEntity.maxHitchAngle,
         ])
 
-    def parkingScore(self):
-        return 50
+    def trailerScore(self):
+        return 20 + 10 * (1 - self.trailerHeadingError() / 180)
     #THIS IS WHAT THE AGENT WILL CALL TO TAKE AN ACTION
     def step(self, action):
         # turn the action number into a agents real move
@@ -249,10 +279,15 @@ class Game:
 
         parked = self.isParked()
         if parked:
-            reward += self.parkingScore(self)
-        if hitWall:
+            reward += self.trailerScore()
+        cx, cy = self.playerEntity.position
+        carDistance = hypot(self.spot[0] - (cx + 16), self.spot[1] - (cy + 16))
+        inSpot = min(self.distance(), carDistance) < PARKING_SPOT_SIZE_X / 2
+        wrongWay = inSpot and self.trailerHeadingError() > 90
+
+        if hitWall or wrongWay:
             reward -= 10
-        done = parked or hitWall or self.frames >= MAX_FRAMES
+        done = parked or hitWall or wrongWay or self.frames >= MAX_FRAMES
         return self.observe(), reward, done, parked
 
 

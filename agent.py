@@ -16,7 +16,7 @@ GAMMA = 0.99
 CLIP = 0.2
 LR = 3e-4
 
-N_ENVS = 16 #basically how many games we run at once
+N_ENVS = 10 #basically how many games we run at once
 STEPS_PER_ENV = STEPS_PER_UPDATE // N_ENVS
 
 def to_tensor(x):
