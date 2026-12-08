@@ -99,7 +99,7 @@ class Game:
         self.playerEntity.reset()
         self.trailerEntity.reset()
 
-        self.spot = (random.uniform(500, 725), random.uniform(140, 340))
+        self.spot = (random.uniform(500, 725), random.uniform(230, 310))
         self.spotAngle = random.choice([0, 90, 180, 270])
         self.frames = 0
         self.reachedApproach = False
