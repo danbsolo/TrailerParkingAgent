@@ -5,7 +5,8 @@ from scripts.entities import PlayerEntity, TrailerEntity
 from scripts.header import *
 from scripts.utils import *
 from math import sin, cos, radians, hypot
-
+import asyncio
+import pygame as pg
 
 #Agent parameters
 OBS_DIM = 16                # how many numbers the agent sees (9 car + 4 wall rays + 3 trailer)
@@ -45,14 +46,14 @@ class Game:
             self.screen = pg.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))  # create the window
             self.container = pg.Surface((CONTAINER_WIDTH, CONTAINER_HEIGHT))
             self.clock = pg.time.Clock()
-            self.myFont = pg.font.SysFont("Consolas", 50, bold=True)
+            self.myFont = pg.font.Font(os.path.join("data", "fonts", "Consolas.ttf"), 50) #pg.font.SysFont("Consolas", 50, bold=True)
             imgPath = "entities/car.png"
             trailerImgPath = "entities/trailer.png"
 
             pg.mixer.init()
-            self.coinSound = pg.mixer.Sound(os.path.join("data", "sounds", "pickupCoin.wav"))
+            self.coinSound = pg.mixer.Sound(os.path.join("data", "sounds", "pickupCoin.ogg"))
             self.coinSound.set_volume(0.2)
-            self.crashSound = pg.mixer.Sound(os.path.join("data", "sounds", "crash.wav"))
+            self.crashSound = pg.mixer.Sound(os.path.join("data", "sounds", "crash.ogg"))
             self.crashSound.set_volume(0.2)
         else:
             imgPath = None
@@ -378,7 +379,7 @@ class Game:
 
 
 
-    def run(self):
+    async def run(self):
         while True:
             for event in pg.event.get():
                 if event.type == pg.QUIT:
@@ -422,7 +423,8 @@ class Game:
 
             # NOTE: If headless, probably shouldn't render
             self.render()
+            
+            await asyncio.sleep(0)
 
-
-if __name__ == "__main__":
-    Game().run()
+game = Game()
+asyncio.run(game.run())
